@@ -1,5 +1,11 @@
 # Release Notes for Related Elements
 
+## 1.4.1 - 2026-08-08
+
+### Changed
+
+- Refactored sidebar template styles into CSS classes, kept separate from Craft CP overrides.
+
 ## 1.4.0 - 2026-08-08
 
 ### Added
