@@ -131,6 +131,7 @@
           <div class="field related-element-type-heading" style="padding-block: 4px 2px; padding-inline: var(--m); margin-top: 6px;">
             <div class="flex flex-nowrap gap-s items-center">
               <span style="font-size: 11px; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">{{ group.section }}</span>
+              <span style="font-size: 11px; color: var(--gray-400); font-weight: 500;">({{ group.elements|length }})</span>
               {% if outgoingFieldsBySectionName[group.section] is defined and outgoingFieldsBySectionName[group.section]|length %}
                 <div style="position: relative; display: inline-block;">
                   <button type="button" class="info-icon-btn" style="background: none; border: none; padding: 2px; cursor: pointer; display: flex; align-items: center;" title="Show info">
@@ -288,7 +289,10 @@
         {# Display incoming relationships, grouped by section #}
         {% for group in incomingGroups %}
           <div class="field related-element-type-heading" style="padding-block: 4px 2px; padding-inline: var(--m); margin-top: 6px;">
-            <span style="font-size: 11px; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">{{ group.section }}</span>
+            <div class="flex flex-nowrap gap-s items-center">
+              <span style="font-size: 11px; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">{{ group.section }}</span>
+              <span style="font-size: 11px; color: var(--gray-400); font-weight: 500;">({{ group.elements|length }})</span>
+            </div>
           </div>
           {% for element in group.elements %}
             {% set elementIndex = elementIndex + 1 %}

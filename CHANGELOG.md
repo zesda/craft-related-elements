@@ -1,5 +1,11 @@
 # Release Notes for Related Elements
 
+## 1.4.0 - 2026-08-08
+
+### Added
+
+- Child element count next to each related element type heading.
+
 ## 1.2.0 - 2025-05-29
 
 ### Added
