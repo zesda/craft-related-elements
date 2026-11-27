@@ -1,10 +1,21 @@
 # Release Notes for Related Elements
 
-## Unreleased
+## 1.5.0 - 2026-11-27
 
 ### Added
 
 - Group headings with the total element count for each section, category group, asset volume or tag group.
+- Field handle tooltips on References group headings, listing the fields on the current element that create those relations.
+
+### Changed
+
+- Rebased on upstream 1.3.2. This replaces the fork's 1.2.x–1.4.x sidebar implementation with upstream's service, controller and native-chip templates.
+
+### Removed
+
+- `allowedSections`; use `enabledSectionUids`.
+- `enableTemplateCache`; the sidebar is no longer rendered from a single cached HTML blob.
+- `outgoingLimit` and `incomingLimit`; use `initialLimit` with "Show more" pagination.
 
 ## 1.3.2 - 2026-11-22
 

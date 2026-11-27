@@ -8,6 +8,7 @@ Displays related elements of an entry, category or asset in the control panel ed
 
 - **References** and **Referenced by** sections, paginated independently.
 - **Group headings with counts** — direct relations are grouped under their Craft section, category group, asset volume or tag group, with the total number of elements in each group. Elements inside nested fields are listed under the field name instead.
+- **Field handle tooltips** — each References group heading has an info icon listing the handles of the fields on the current element that create those relations. Handles can be copied with a click.
 - **Show more / show less** — `initialLimit` elements load first; further pages load on demand without a page reload.
 - **Native element chips** — elements use Craft's own chips, including status, thumbnails, action menus and the editor slideout.
 - **Element type labels** — optional pill labels (Entry, Category, Asset, Tag) shown next to each element, toggled via `showElementTypeLabel`.
