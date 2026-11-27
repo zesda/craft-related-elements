@@ -31,7 +31,7 @@ class Relations
         $offset = $this->decodeCursor($cursor);
 
         if (!$element->id || !$enabledTypes) {
-            return ['items' => [], 'groupCounts' => [], 'cursor' => null, 'hasMore' => false];
+            return ['items' => [], 'groupCounts' => [], 'groupFields' => [], 'cursor' => null, 'hasMore' => false];
         }
 
         $grouped = $this->groupedQuery($section === 'references'
@@ -76,6 +76,7 @@ class Relations
         return [
             'items' => $items,
             'groupCounts' => $this->groupCounts($grouped),
+            'groupFields' => $section === 'references' ? $this->groupFields($element, $enabledTypes) : [],
             'cursor' => $hasMore ? $this->encodeCursor($offset + count($rows)) : null,
             'hasMore' => $hasMore,
         ];
@@ -87,7 +88,23 @@ class Relations
         $nested = $hasSource
             ? 'CASE WHEN [[relations.sourceId]] <> 0' . ($nestedFieldIds ? ' OR [[relations.directFieldId]] IN (' . implode(',', $nestedFieldIds) . ')' : '') . ' THEN 1 ELSE 0 END'
             : '0';
-        $groupName = new Expression(
+
+        $select = [
+            'displayId' => '[[relations.displayId]]',
+            'groupName' => $this->groupNameExpression(),
+            'isNested' => new Expression($nested),
+        ];
+        if ($hasSource) {
+            $select['sourceId'] = '[[relations.sourceId]]';
+            $select['directFieldId'] = '[[relations.directFieldId]]';
+        }
+
+        return $this->joinGroups((new Query())->select($select)->from(['relations' => $relations->orderBy([])]));
+    }
+
+    private function groupNameExpression(): Expression
+    {
+        return new Expression(
             'COALESCE([[sections.name]], [[categoryGroups.name]], [[volumes.name]], [[tagGroups.name]], CASE [[displayElement.type]] WHEN :entry THEN :entries WHEN :category THEN :categories WHEN :asset THEN :assets ELSE :tags END)',
             [
                 ':entry' => Entry::class,
@@ -99,20 +116,11 @@ class Relations
                 ':tags' => 'Tags',
             ],
         );
+    }
 
-        $select = [
-            'displayId' => '[[relations.displayId]]',
-            'groupName' => $groupName,
-            'isNested' => new Expression($nested),
-        ];
-        if ($hasSource) {
-            $select['sourceId'] = '[[relations.sourceId]]';
-            $select['directFieldId'] = '[[relations.directFieldId]]';
-        }
-
-        return (new Query())
-            ->select($select)
-            ->from(['relations' => $relations->orderBy([])])
+    private function joinGroups(Query $query): Query
+    {
+        return $query
             ->innerJoin(['displayElement' => '{{%elements}}'], '[[displayElement.id]] = [[relations.displayId]]')
             ->leftJoin(['entries' => '{{%entries}}'], '[[entries.id]] = [[relations.displayId]]')
             ->leftJoin(['sections' => '{{%sections}}'], '[[sections.id]] = [[entries.sectionId]]')
@@ -122,6 +130,45 @@ class Relations
             ->leftJoin(['volumes' => '{{%volumes}}'], '[[volumes.id]] = [[assets.volumeId]]')
             ->leftJoin(['tags' => '{{%tags}}'], '[[tags.id]] = [[relations.displayId]]')
             ->leftJoin(['tagGroups' => '{{%taggroups}}'], '[[tagGroups.id]] = [[tags.groupId]]');
+    }
+
+    /**
+     * Handles of the fields on the element itself that relate to each group.
+     */
+    public function groupFields(Element $element, array $enabledTypes): array
+    {
+        $query = (new Query())
+            ->select(['groupName' => $this->groupNameExpression(), 'fieldId' => '[[relations.fieldId]]'])
+            ->distinct()
+            ->from(['relations' => (new Query())
+                ->select([
+                    'displayId' => 'COALESCE([[target.canonicalId]], [[target.id]])',
+                    'fieldId' => '[[r.fieldId]]',
+                ])
+                ->from(['r' => '{{%relations}}'])
+                ->innerJoin(['target' => '{{%elements}}'], '[[target.id]] = [[r.targetId]]')
+                ->where([
+                    'r.sourceId' => $element->id,
+                    'target.type' => array_values(array_intersect_key(self::TYPES, array_flip($enabledTypes))),
+                    'target.dateDeleted' => null,
+                ])
+                ->andWhere(['<>', new Expression('COALESCE([[target.canonicalId]], [[target.id]])'), $element->getCanonicalId()])
+                ->andWhere(['or', ['r.sourceSiteId' => $element->siteId], ['r.sourceSiteId' => null]])]);
+
+        $ckeditorFieldIds = $this->ckeditorFieldIds();
+        $fields = [];
+        foreach ($this->joinGroups($query)->all() as $row) {
+            $fieldId = (int)$row['fieldId'];
+            $handle = in_array($fieldId, $ckeditorFieldIds, true) ? null : Craft::$app->getFields()->getFieldById($fieldId)?->handle;
+            if ($handle !== null && !in_array($handle, $fields[$row['groupName']] ?? [], true)) {
+                $fields[$row['groupName']][] = $handle;
+            }
+        }
+        foreach ($fields as &$handles) {
+            sort($handles);
+        }
+
+        return $fields;
     }
 
     private function groupCounts(Query $grouped): array

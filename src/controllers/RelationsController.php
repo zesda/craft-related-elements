@@ -48,6 +48,7 @@ class RelationsController extends Controller
         $html = $view->renderTemplate('related-elements/_items', [
             'items' => $page['items'],
             'groupCounts' => $page['groupCounts'],
+            'groupFields' => $page['groupFields'],
             'showElementTypeLabel' => $settings->showElementTypeLabel,
             'loaded' => $cursor !== null,
         ]);

@@ -5,6 +5,15 @@
     <div class="field related-element-type-heading" data-group="{{ item.group }}" data-loaded="{{ loaded ? 'true' : 'false' }}">
       <span class="related-element-type-heading__label">{{ item.group }}</span>
       <span class="related-element-type-heading__count">({{ groupCounts[item.group] ?? 0 }})</span>
+      {% if groupFields[item.group] ?? null %}
+        <button type="button" class="info-icon-btn" aria-label="Fields for {{ item.group }}" aria-expanded="false">
+          <span class="cp-icon small">{{ iconSvg('info') }}</span>
+        </button>
+        <div class="info-tooltip hidden" role="tooltip">
+          <span>Fields</span>
+          {% for handle in groupFields[item.group] %}<craft-copy-attribute value="{{ handle }}">{{ handle }}</craft-copy-attribute>{% endfor %}
+        </div>
+      {% endif %}
     </div>
     {% set currentGroup = item.group %}
   {% endif %}

@@ -60,7 +60,7 @@ try {
     $service = new Relations();
     foreach (['references', 'referencedBy'] as $direction) {
         $page = $service->page($element, $direction, ['entries'], null, 10);
-        if ($page !== ['items' => [], 'groupCounts' => [], 'cursor' => null, 'hasMore' => false]) {
+        if ($page !== ['items' => [], 'groupCounts' => [], 'groupFields' => [], 'cursor' => null, 'hasMore' => false]) {
             throw new RuntimeException('Unsaved element must have an empty relation page.');
         }
         echo "PASS: unsaved element $direction\n";
@@ -131,6 +131,7 @@ try {
     $outgoing = $grouped->invoke($service, $references->invoke($service, $element, ['entries'], true), true);
     $assertRows([[5, 'News', 0], [2, 'Entries', 1], [4, 'Entries', 1]], $outgoing, 'outgoing rows group by section with nested entries last');
     $assertCounts(['News' => 1], $counts->invoke($service, $outgoing), 'outgoing group counts exclude nested entries');
+    $assertCounts([], $service->groupFields($element, ['entries']), 'group field handles skip unknown fields');
     $element->id = 5;
     $incomingGrouped = $grouped->invoke($service, $incoming->invoke($service, $element, ['entries']), false);
     $assertRows([[6, 'Blog', 0], [1, 'News', 0]], $incomingGrouped, 'incoming rows group by section name');

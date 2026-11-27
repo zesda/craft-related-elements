@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="related-elements-items" aria-live="polite">
-        {% include 'related-elements/_items' with {items: page.items, groupCounts: page.groupCounts, showElementTypeLabel: showElementTypeLabel, loaded: false} only %}
+        {% include 'related-elements/_items' with {items: page.items, groupCounts: page.groupCounts, groupFields: page.groupFields, showElementTypeLabel: showElementTypeLabel, loaded: false} only %}
       </div>
       <p class="related-elements-error hidden" role="alert"></p>
       <div class="related-elements-actions{% if not page.hasMore %} hidden{% endif %}">
@@ -39,7 +39,7 @@
 .relationship-section-header strong{font-size:14px;color:var(--gray-700)}.info-icon-btn{display:flex;align-items:center;padding:2px;border:0;background:none;color:var(--gray-500);cursor:pointer;opacity:.7}.info-tooltip{position:absolute;top:100%;left:var(--m);z-index:1000;margin-top:4px;padding:8px 12px;border-radius:4px;background:var(--gray-900);color:#fff;font-size:11px;white-space:nowrap}
 .related-elements-items{margin-inline:calc(var(--neg-padding) + var(--s) + var(--xs))}.related-element-item{display:flex;align-items:center;gap:var(--s);margin:0!important;padding-block:4px;padding-inline:var(--s)}.related-element-item>.chips{min-width:0;max-width:100%}
 .nested-field-header{margin:4px 0 0!important;padding:6px var(--s) 2px;font-size:12px;color:var(--gray-700)}
-.related-element-type-heading{margin:6px 0 0!important;padding:4px var(--s) 2px;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--gray-500)}.related-element-type-heading__count{font-weight:500;color:var(--gray-400)}
+.related-element-type-heading{position:relative;display:flex;align-items:center;gap:var(--xs);margin:6px 0 0!important;padding:4px var(--s) 2px;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--gray-500)}.related-element-type-heading .info-tooltip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;left:var(--s);max-width:260px;padding:6px 8px;border:1px solid var(--gray-200);background:var(--white);color:var(--gray-700);box-shadow:0 2px 8px rgba(0,0,0,.15);font-weight:400;letter-spacing:0;text-transform:none;white-space:normal}.related-element-type-heading__count{font-weight:500;color:var(--gray-400)}
 .element-type-pill{display:inline-block;flex:none;padding:0 5px;border:1px solid var(--gray-200);border-radius:8px;color:var(--gray-700);background:var(--gray-050);font-size:8px;line-height:14px;font-weight:500;text-transform:uppercase;letter-spacing:.2px}
 .related-elements-actions{display:flex;align-items:center;gap:6px;margin-inline:calc(var(--neg-padding) + var(--s) + var(--xs));padding:6px var(--s);border-top:0}.related-elements-empty,.related-elements-error{margin:0;padding:10px var(--m)}.related-elements-error{color:var(--red-600)}
 {% endcss %}
@@ -106,13 +106,15 @@
         const cursor = section.dataset.initialCursor; updateControls(section, {cursor, hasMore: cursor !== ''}, false);
       });
     });
-    sidebar.querySelectorAll('.info-icon-btn').forEach((button) => button.addEventListener('click', () => {
+    sidebar.addEventListener('click', (event) => {
+      const button = event.target.closest('.info-icon-btn');
+      if (!button) return;
       const tooltip = button.nextElementSibling;
       const expanded = button.getAttribute('aria-expanded') === 'true';
       sidebar.querySelectorAll('.info-tooltip').forEach((item) => item.classList.add('hidden'));
       sidebar.querySelectorAll('.info-icon-btn').forEach((item) => item.setAttribute('aria-expanded', 'false'));
       if (!expanded) { tooltip.classList.remove('hidden'); button.setAttribute('aria-expanded', 'true'); }
-    }));
+    });
   });
   if (!window.relatedElementsSelectionListenerAdded) {
     window.relatedElementsSelectionListenerAdded = true;
