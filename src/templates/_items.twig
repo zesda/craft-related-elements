@@ -1,0 +1,16 @@
+{% set currentField = null %}
+{% set currentGroup = null %}
+{% for item in items %}
+  {% if not item.nested and item.group != currentGroup %}
+    <div class="field related-element-type-heading" data-group="{{ item.group }}" data-loaded="{{ loaded ? 'true' : 'false' }}">
+      <span class="related-element-type-heading__label">{{ item.group }}</span>
+      <span class="related-element-type-heading__count">({{ groupCounts[item.group] ?? 0 }})</span>
+    </div>
+    {% set currentGroup = item.group %}
+  {% endif %}
+  {% if item.fieldLabel and item.fieldLabel != currentField %}
+    <div class="field nested-field-header" data-loaded="{{ loaded ? 'true' : 'false' }}"><strong>{{ item.fieldLabel }}</strong></div>
+    {% set currentField = item.fieldLabel %}
+  {% endif %}
+  {% include 'related-elements/_element-item' with {element: item.element, type: item.type, fieldLabel: item.fieldLabel, showElementTypeLabel: showElementTypeLabel, loaded: loaded} only %}
+{% endfor %}

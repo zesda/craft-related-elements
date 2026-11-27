@@ -1,16 +1,46 @@
 # Release Notes for Related Elements
 
-## 1.4.1 - 2026-08-08
-
-### Changed
-
-- Refactored sidebar template styles into CSS classes, kept separate from Craft CP overrides.
-
-## 1.4.0 - 2026-08-08
+## Unreleased
 
 ### Added
 
-- Child element count next to each related element type heading.
+- Group headings with the total element count for each section, category group, asset volume or tag group.
+
+## 1.3.2 - 2026-11-22
+
+### Fixed
+
+- Fix the sidebar box overflowing the asset details pane when related element titles are long; titles now truncate with an ellipsis (#29).
+
+## 1.3.1 - 2026-10-18
+
+### Fixed
+
+- Fix incoming relationship queries failing on PostgreSQL due to an unquoted recursive CTE name (#28).
+
+## 1.3.0 - 2026-10-07
+
+### Added
+
+- Independent server-side pagination for the References and Referenced by sections.
+- Global relation-type filters.
+- Entry-type scoping via plugin settings or `enabledEntryTypeUids` configuration.
+- Section scoping via plugin settings or `enabledSectionUids` configuration.
+
+### Fixed
+
+- Prevent memory exhaustion when elements have thousands of relationships.
+- Include nested CKEditor and Matrix entries even when they contain no relational fields.
+- Resolve incoming CKEditor, Matrix, and Neo relationships through all nesting levels and shared owners.
+- Keep nested field labels on the ownership path of the element being edited.
+- Resolve nested Content Block relationships in both directions and include their field labels.
+- Exclude deleted containers and historical draft/revision sources from incoming relationships.
+- Keep pagination available when the first result page contains only inaccessible elements.
+- Initialize native chip action menus and scripts for paginated results.
+- Exclude canonical self-references when editing drafts.
+- Avoid retaining detached sidebar selections in window event listeners.
+- Return empty relationship lists for unsaved elements.
+- Match custom entry-type icon colors to Craft's control panel palette.
 
 ## 1.2.0 - 2025-05-29
 

@@ -6,13 +6,11 @@ Displays related elements of an entry, category or asset in the control panel ed
 
 ## Features
 
-- **Three relationship panels** — *References* (elements this entry links to via its own fields), *Referenced by* (elements that link to this entry), and one panel per Matrix/Neo/CKEditor field listing elements nested inside that field.
-- **Section groupings** — elements in each panel are grouped under their Craft section, category group, or asset volume name, with a heading for each group.
-- **Field handle chips** — each outgoing section heading carries a tooltip listing the field handles on the current element that contribute relations to that group.
-- **Show more / collapse** — only `initialLimit` elements are shown initially; a "Show N more" button reveals the remainder without a page reload. Section headings are hidden when all items in their group are beyond the initial limit.
-- **Limit-hit indicator** — when `incomingLimit` or `outgoingLimit` is reached, an alert icon appears in the panel header with a tooltip explaining the cap.
-- **Element type labels** — optional pill labels (Entry, Category, Asset, Tag) shown next to each element; toggled via `showElementTypeLabel`.
-- **Section filtering** — the sidebar can be restricted to specific entry sections via `allowedSections`; the check runs before any cache or database work.
+- **References** and **Referenced by** sections, paginated independently.
+- **Group headings with counts** — direct relations are grouped under their Craft section, category group, asset volume or tag group, with the total number of elements in each group. Elements inside nested fields are listed under the field name instead.
+- **Show more / show less** — `initialLimit` elements load first; further pages load on demand without a page reload.
+- **Native element chips** — elements use Craft's own chips, including status, thumbnails, action menus and the editor slideout.
+- **Element type labels** — optional pill labels (Entry, Category, Asset, Tag) shown next to each element, toggled via `showElementTypeLabel`.
 
 ## Requirements
 
@@ -50,47 +48,25 @@ Configure options in the control panel under Settings → Related Elements or cr
 
 return [
     'enableNestedElements' => true,
-    'enableTemplateCache' => false,
     'initialLimit' => 10,
     'showElementTypeLabel' => true,
-    'outgoingLimit' => null, // null for no limit
-    'incomingLimit' => null, // null for no limit
-    'allowedSections' => [], // empty array for all sections
+    'defaultElementTypes' => ['entries', 'categories', 'assets', 'tags'],
+    'enabledEntryTypeUids' => [],
+    'enabledSectionUids' => [],
 ];
 ```
 
 ### Settings
 
-- **enableNestedElements** (boolean, default: `true`) - Whether to display the related elements that exist inside the CKEditor, Matrix or Neo fields of an element.
-- **enableTemplateCache** (boolean, default: `false`) - Cache the sidebar HTML per element and site, invalidated automatically on element save or delete. Disabled by default; enable when repeat CP views of the same entry are common and Craft's data cache is properly configured.
+- **enableNestedElements** (boolean, default: `true`) - Whether to display the related elements that exist inside Content Block, CKEditor, Matrix or Neo fields of an element. Content Block support requires Craft 5.8 or later.
 - **initialLimit** (integer, default: `10`) - Number of related elements to show initially before requiring "Show More" to expand the list.
 - **showElementTypeLabel** (boolean, default: `true`) - Whether to display the element type labels (Entry, Category, Asset, Tag) next to each related element.
-- **outgoingLimit** (integer|null, default: `null`) - Maximum number of outgoing relationships (elements this entry references) to load. `null` for no limit.
-- **incomingLimit** (integer|null, default: `null`) - Maximum number of incoming relationships (elements that reference this entry) to load. The limit is applied at the database query level per element type and as a global total cap. `null` for no limit.
-- **allowedSections** (array, default: `[]`) - Restrict the sidebar to entries belonging to the specified section handles. An empty array shows the sidebar for all sections. Non-entry elements (categories, assets, tags) are always shown regardless of this setting.
+- **defaultElementTypes** (array, default: all types) - Element types shown in the sidebar. Supported values are `entries`, `categories`, `assets`, and `tags`.
+- **enabledEntryTypeUids** (array, default: `[]`) - Entry type UIDs where the sidebar is enabled. An empty array or `['*']` enables all entry types.
+- **enabledSectionUids** (array, default: `[]`) - Section UIDs where the sidebar is enabled. An empty array or `['*']` enables all sections.
 
-## Implementation notes
+Group headings only count direct relations; elements listed under a nested field name are not included in the counts.
 
-### Database queries
+The initial limit is applied separately to the **References** and **Referenced by** sections. Each section loads additional results on demand, so large relationship sets are not loaded into memory when the editor opens.
 
-Incoming relationships use a single `relatedTo(targetElement:)` query per element type — Craft's `relatedTo` reads `craft_relations` directly, which is the authoritative source written at save time, so no secondary verification pass is needed.
-
-Outgoing relationships issue a single `SELECT fieldId, targetId FROM craft_relations WHERE sourceId = :id`, build a `targetId → [fieldIds]` map, then load elements per-type via `->id($allTargetIds)` queries. Field handles for the tooltip chips are resolved via `getFieldById()`, which Craft caches internally.
-
-Nested element traversal (Matrix/Neo) collects all valid blocks for a field first, then runs a single `relatedTo(['or', ...$blocks])` query per element type — reducing `n_blocks × n_types` queries to `n_types` queries per field regardless of block count. Per-block iteration only runs for CKEditor field processing and recursive descent into nested Matrix/Neo fields.
-
-### Sorting and grouping
-
-Both `findOutgoingRelationships()` and `findIncomingRelationships()` use a Schwartzian transform when sorting: `section/group/volume->name` is resolved once per element into a `[$sectionName, $title, $element]` tuple, the tuples are sorted, then the elements are extracted. `groupElementsBySection()` uses the same `sectionLabel()` helper. This means the property chain is accessed once per element across both sort and group, rather than O(n log n) times in the comparator.
-
-### Caching
-
-The entire sidebar computation can be wrapped in Craft's data cache (opt-in via `enableTemplateCache`), keyed on `elementId` and `siteId`, with a `TagDependency` on the `related-elements` tag. The cache is invalidated automatically on `Element::EVENT_AFTER_SAVE` and `Element::EVENT_AFTER_DELETE`.
-
-### Site handle resolution
-
-`buildSidebarHtml()` resolves `$currentSiteHandle` once via `getSiteById()` and passes it through to `findNestedElements()` and both relationship finders, avoiding redundant lookups in nested calls.
-
-### Deduplication
-
-All three relationship finders use O(1) ID-keyed maps for deduplication rather than linear scans.
+With nested elements enabled, **References** includes CKEditor and Matrix entries themselves, plus supported related elements inside Content Block, CKEditor, Matrix, and Neo fields at any nesting depth. Content Blocks and Neo blocks act as containers; their related elements are listed under the field name. **Referenced by** resolves nested sources to their top-level owners, including shared owners. Relationships use Craft's relation and ownership tables, without scanning every entry. Incoming results exclude drafts, revisions, and deleted containers.

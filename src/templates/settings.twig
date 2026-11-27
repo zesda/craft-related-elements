@@ -3,21 +3,10 @@
 {# Check for config file overrides #}
 {% set configFileSettings = craft.app.config.getConfigFromFile('related-elements') %}
 
-<div>
-  {{ forms.lightswitchField({
-    label: 'Enable template caching',
-    instructions: 'Cache the sidebar HTML per element. Improves performance on repeat views but may serve stale results if Craft\'s data cache is not configured correctly.',
-    name: 'enableTemplateCache',
-    value: settings.enableTemplateCache,
-    on: (settings.enableTemplateCache is defined) ? settings.enableTemplateCache : '',
-    class: 'first',
-    warning: configFileSettings.enableTemplateCache is defined ? 'This setting is being overridden by the "enableTemplateCache" setting in your related-elements.php config file.' : null,
-    disabled: configFileSettings.enableTemplateCache is defined,
-  }) }}
-
+<div class="related-elements-settings">
   {{ forms.lightswitchField({
     label: 'Display nested related elements',
-    instructions: 'Whether to display the related elements that exist inside the CKEditor, Matrix or Neo fields of an element.',
+    instructions: 'Whether to display the related elements that exist inside Content Block, CKEditor, Matrix or Neo fields of an element.',
     name: 'enableNestedElements',
     value: settings.enableNestedElements,
     on: (settings.enableNestedElements is defined) ? settings.enableNestedElements : '',
@@ -49,47 +38,67 @@
     disabled: configFileSettings.initialLimit is defined,
   }) }}
 
-  {{ forms.textField({
-    label: 'Outgoing relationship limit',
-    instructions: 'Maximum number of outgoing relationships (elements this entry references) to load. Leave blank for no limit.',
-    name: 'outgoingLimit',
-    value: settings.outgoingLimit ?? '',
-    placeholder: 'No limit',
-    type: 'number',
-    min: 1,
-    size: 10,
-    warning: configFileSettings.outgoingLimit is defined ? 'This setting is being overridden by the "outgoingLimit" setting in your related-elements.php config file.' : null,
-    disabled: configFileSettings.outgoingLimit is defined,
+  {{ forms.checkboxGroupField({
+    label: 'Related element types',
+    instructions: 'Choose which kinds of related elements are loaded and shown in the sidebar.',
+    name: 'defaultElementTypes',
+    values: settings.defaultElementTypes,
+    options: [
+      {label: 'Entries', value: 'entries'},
+      {label: 'Categories', value: 'categories'},
+      {label: 'Assets', value: 'assets'},
+      {label: 'Tags', value: 'tags'},
+    ],
+    warning: configFileSettings.defaultElementTypes is defined ? 'This setting is being overridden by the "defaultElementTypes" setting in your related-elements.php config file.' : null,
+    disabled: configFileSettings.defaultElementTypes is defined,
   }) }}
 
-  {{ forms.textField({
-    label: 'Incoming relationship limit',
-    instructions: 'Maximum number of incoming relationships (elements that reference this entry) to load. Leave blank for no limit.',
-    name: 'incomingLimit',
-    value: settings.incomingLimit ?? '',
-    placeholder: 'No limit',
-    type: 'number',
-    min: 1,
-    size: 10,
-    warning: configFileSettings.incomingLimit is defined ? 'This setting is being overridden by the "incomingLimit" setting in your related-elements.php config file.' : null,
-    disabled: configFileSettings.incomingLimit is defined,
+  {{ forms.checkboxGroupField({
+    label: 'Enabled entry types',
+    instructions: 'Choose where the Related Elements sidebar is available.',
+    id: 'enabled-entry-types',
+    name: 'enabledEntryTypeUids',
+    values: settings.enabledEntryTypeUids is empty ? ['*'] : settings.enabledEntryTypeUids,
+    options: [{label: 'All entry types', value: '*'}]|merge(entryTypeOptions),
+    warning: configFileSettings.enabledEntryTypeUids is defined ? 'This setting is being overridden by the "enabledEntryTypeUids" setting in your related-elements.php config file.' : null,
+    disabled: configFileSettings.enabledEntryTypeUids is defined,
   }) }}
 
-  {% set allowedSections = (settings.allowedSections ?? []) | filter(v => v != '*') %}
-  {% set configOverride = configFileSettings.allowedSections is defined %}
-  {% set sectionOptions = craft.app.entries.allSections | map(s => {label: s.name ~ ' (' ~ s.handle ~ ')', value: s.handle}) %}
-
-  <input type="hidden" name="allowedSections" value="">
-
-  {{ forms.checkboxSelectField({
-    label: 'Allowed sections',
-    instructions: 'Restrict the sidebar to entries in these sections only. Select "All" to show for every section.',
-    name: 'allowedSections',
-    options: sectionOptions,
-    values: allowedSections | length == 0 ? '*' : allowedSections,
-    showAllOption: true,
-    warning: configOverride ? 'This setting is being overridden by the "allowedSections" setting in your related-elements.php config file.' : null,
-    disabled: configOverride,
+  {{ forms.checkboxGroupField({
+    label: 'Enabled sections',
+    instructions: 'Choose which sections display the Related Elements sidebar.',
+    id: 'enabled-sections',
+    name: 'enabledSectionUids',
+    values: settings.enabledSectionUids is empty ? ['*'] : settings.enabledSectionUids,
+    options: [{label: 'All sections', value: '*'}]|merge(sectionOptions),
+    warning: configFileSettings.enabledSectionUids is defined ? 'This setting is being overridden by the "enabledSectionUids" setting in your related-elements.php config file.' : null,
+    disabled: configFileSettings.enabledSectionUids is defined,
   }) }}
 </div>
 
+{% css %}
+.related-elements-settings input.checkbox:disabled + label,
+.related-elements-settings input.checkbox:disabled + label:before {
+  opacity: .5;
+}
+{% endcss %}
+
+{% js %}
+['enabled-entry-types', 'enabled-sections'].forEach((id) => {
+  const group = document.getElementById(`settings-${id}`);
+  if (!group) return;
+  const checkboxes = Array.from(group.querySelectorAll('input[type="checkbox"]'));
+  const all = checkboxes.find((checkbox) => checkbox.value === '*');
+  if (!all) return;
+  const specific = checkboxes.filter((checkbox) => checkbox !== all);
+  specific.forEach((checkbox) => checkbox.dataset.initiallyDisabled = checkbox.disabled ? 'true' : 'false');
+  const updateSpecificOptions = () => specific.forEach((checkbox) => {
+    checkbox.disabled = all.checked || checkbox.dataset.initiallyDisabled === 'true';
+  });
+  all.addEventListener('change', () => {
+    if (all.checked) specific.forEach((checkbox) => checkbox.checked = false);
+    updateSpecificOptions();
+  });
+  updateSpecificOptions();
+});
+{% endjs %}
