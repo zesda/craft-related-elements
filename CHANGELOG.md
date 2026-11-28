@@ -1,5 +1,13 @@
 # Release Notes for Related Elements
 
+## 1.5.1 - 2026-11-28
+
+### Changed
+
+- Load each page of related elements with one query per element type instead of one query per element.
+- Calculate group heading totals in the page query instead of a second query, so large relation sets are evaluated once per request.
+- Cache nested field labels while building a page.
+
 ## 1.5.0 - 2026-11-27
 
 ### Added
