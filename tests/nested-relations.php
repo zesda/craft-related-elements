@@ -112,6 +112,7 @@ try {
     $db->createCommand()->batchInsert('{{%entries}}', ['id', 'sectionId'], [[1, 1], [2, null], [4, null], [5, 1], [6, 2]])->execute();
     $grouped = new ReflectionMethod($service, 'groupedQuery');
     $counts = new ReflectionMethod($service, 'groupCounts');
+    $countRows = static fn($query) => (clone $query)->orderBy(['isNested' => SORT_ASC, 'groupName' => SORT_ASC, 'displayId' => SORT_ASC])->all();
     $order = ['isNested' => SORT_ASC, 'groupName' => SORT_ASC, 'displayId' => SORT_ASC];
     $assertRows = static function(array $expected, $query, string $label) use ($order): void {
         $actual = array_map(static fn(array $row): array => [(int)$row['displayId'], $row['groupName'], (int)$row['isNested']], (clone $query)->orderBy($order)->all());
@@ -130,12 +131,12 @@ try {
     $element->id = 1;
     $outgoing = $grouped->invoke($service, $references->invoke($service, $element, ['entries'], true), true);
     $assertRows([[5, 'News', 0], [2, 'Entries', 1], [4, 'Entries', 1]], $outgoing, 'outgoing rows group by section with nested entries last');
-    $assertCounts(['News' => 1], $counts->invoke($service, $outgoing), 'outgoing group counts exclude nested entries');
+    $assertCounts(['News' => 1], $counts->invoke($service, $countRows($outgoing)), 'outgoing group counts exclude nested entries');
     $assertCounts([], $service->groupFields($element, ['entries']), 'group field handles skip unknown fields');
     $element->id = 5;
     $incomingGrouped = $grouped->invoke($service, $incoming->invoke($service, $element, ['entries']), false);
     $assertRows([[6, 'Blog', 0], [1, 'News', 0]], $incomingGrouped, 'incoming rows group by section name');
-    $assertCounts(['Blog' => 1, 'News' => 1], $counts->invoke($service, $incomingGrouped), 'incoming group counts');
+    $assertCounts(['Blog' => 1, 'News' => 1], $counts->invoke($service, $countRows($incomingGrouped)), 'incoming group counts');
 
     // Match the 50,000-relation issue without hydrating 50,000 elements.
     for ($start = 100; $start < 50100; $start += 500) {

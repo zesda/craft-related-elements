@@ -23,6 +23,7 @@ class Relations
     ];
 
     private array $nestedOwners = [];
+    private array $nestedFieldLabels = [];
 
     public function page(Element $element, string $section, array $enabledTypes, ?string $cursor, int $limit, bool $includeNested = true): array
     {
@@ -47,12 +48,12 @@ class Relations
         if ($hasMore) {
             array_pop($rows);
         }
+        $groupCounts = $this->groupCounts($rows);
 
+        $elements = $this->loadElements($rows, $element->siteId);
         $items = [];
         foreach ($rows as $row) {
-            $id = (int)$row['displayId'];
-            $related = Craft::$app->getElements()->getElementById((int)$id, null, $element->siteId)
-                ?? Craft::$app->getElements()->getElementById((int)$id);
+            $related = $elements[(int)$row['displayId']] ?? null;
             if (!$related || $related->getCanonicalId() === $element->getCanonicalId() || !Craft::$app->getElements()->canView($related)) {
                 continue;
             }
@@ -75,11 +76,49 @@ class Relations
 
         return [
             'items' => $items,
-            'groupCounts' => $this->groupCounts($grouped),
+            'groupCounts' => $groupCounts,
             'groupFields' => $section === 'references' ? $this->groupFields($element, $enabledTypes) : [],
             'cursor' => $hasMore ? $this->encodeCursor($offset + count($rows)) : null,
             'hasMore' => $hasMore,
         ];
+    }
+
+    /**
+     * Loads the elements for a page of rows with one query per element type.
+     * Elements missing from the requested site are loaded in the current site.
+     *
+     * @return array<int, Element> Elements indexed by ID.
+     */
+    private function loadElements(array $rows, int $siteId): array
+    {
+        $idsByClass = [];
+        foreach ($rows as $row) {
+            if (in_array($row['elementType'], self::TYPES, true)) {
+                $idsByClass[$row['elementType']][] = (int)$row['displayId'];
+            }
+        }
+
+        $elements = [];
+        foreach ($idsByClass as $class => $ids) {
+            foreach ([$siteId, null] as $site) {
+                $missing = array_values(array_diff($ids, array_keys($elements)));
+                if (!$missing) {
+                    break;
+                }
+                $found = Craft::$app->getElements()->createElementQuery($class)
+                    ->id($missing)
+                    ->siteId($site)
+                    ->status(null)
+                    ->drafts(null)
+                    ->provisionalDrafts(null)
+                    ->revisions(null)
+                    ->indexBy('id')
+                    ->all();
+                $elements += $found;
+            }
+        }
+
+        return $elements;
     }
 
     private function groupedQuery(Query $relations, bool $hasSource): Query
@@ -91,8 +130,10 @@ class Relations
 
         $select = [
             'displayId' => '[[relations.displayId]]',
+            'elementType' => '[[displayElement.type]]',
             'groupName' => $this->groupNameExpression(),
             'isNested' => new Expression($nested),
+            'groupTotal' => new Expression('COUNT(*) OVER (PARTITION BY ' . ($hasSource ? $nested . ', ' : '') . $this->groupNameExpression()->expression . ')'),
         ];
         if ($hasSource) {
             $select['sourceId'] = '[[relations.sourceId]]';
@@ -104,17 +145,15 @@ class Relations
 
     private function groupNameExpression(): Expression
     {
+        $db = Craft::$app->getDb();
+        $quote = static fn(string $value): string => $db->quoteValue($value);
+
         return new Expression(
-            'COALESCE([[sections.name]], [[categoryGroups.name]], [[volumes.name]], [[tagGroups.name]], CASE [[displayElement.type]] WHEN :entry THEN :entries WHEN :category THEN :categories WHEN :asset THEN :assets ELSE :tags END)',
-            [
-                ':entry' => Entry::class,
-                ':category' => Category::class,
-                ':asset' => Asset::class,
-                ':entries' => 'Entries',
-                ':categories' => 'Categories',
-                ':assets' => 'Assets',
-                ':tags' => 'Tags',
-            ],
+            'COALESCE([[sections.name]], [[categoryGroups.name]], [[volumes.name]], [[tagGroups.name]], CASE [[displayElement.type]]'
+            . ' WHEN ' . $quote(Entry::class) . ' THEN ' . $quote('Entries')
+            . ' WHEN ' . $quote(Category::class) . ' THEN ' . $quote('Categories')
+            . ' WHEN ' . $quote(Asset::class) . ' THEN ' . $quote('Assets')
+            . ' ELSE ' . $quote('Tags') . ' END)',
         );
     }
 
@@ -171,18 +210,16 @@ class Relations
         return $fields;
     }
 
-    private function groupCounts(Query $grouped): array
+    /**
+     * Group totals for the direct (non-nested) groups present in a page of rows.
+     */
+    private function groupCounts(array $rows): array
     {
-        $rows = (new Query())
-            ->select(['groupName', 'total' => 'COUNT(*)'])
-            ->from(['grouped' => $grouped])
-            ->where(['isNested' => 0])
-            ->groupBy(['groupName'])
-            ->all();
-
         $counts = [];
         foreach ($rows as $row) {
-            $counts[$row['groupName']] = (int)$row['total'];
+            if (!(int)$row['isNested']) {
+                $counts[$row['groupName']] = (int)$row['groupTotal'];
+            }
         }
         return $counts;
     }
@@ -312,6 +349,7 @@ class Relations
     private function ownedElementIds(int $ownerId): array
     {
         $this->nestedOwners = [];
+        $this->nestedFieldLabels = [];
         $found = [$ownerId];
         $owners = [$ownerId];
 
@@ -338,6 +376,11 @@ class Relations
 
     private function nestedFieldLabel(int $sourceId, int $topLevelOwnerId): ?string
     {
+        $key = $sourceId . ':' . $topLevelOwnerId;
+        if (array_key_exists($key, $this->nestedFieldLabels)) {
+            return $this->nestedFieldLabels[$key];
+        }
+
         $labels = [];
         $currentId = $sourceId;
         $visited = [];
@@ -365,7 +408,7 @@ class Relations
             $currentId = (int)$ownerId;
         }
 
-        return $labels ? implode(' → ', array_reverse($labels)) : null;
+        return $this->nestedFieldLabels[$key] = $labels ? implode(' → ', array_reverse($labels)) : null;
     }
 
     private function ckeditorFieldLabel(?int $fieldId): ?string
