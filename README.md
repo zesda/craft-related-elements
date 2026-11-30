@@ -17,6 +17,7 @@ Additions in this fork that are not in [MindseekerMedia/craft-related-elements](
 
 - **Group headings with counts** — direct relations are grouped under their Craft section, category group, asset volume or tag group, with the total number of elements in each group. Elements inside nested fields are listed under the field name instead, and are not included in the counts.
 - **Field handle tooltips** — each References group heading has an info icon listing the handles of the fields on the current element that create those relations. Handles use Craft's handle chip and can be copied with a click.
+- **Batched loading** — each page of related elements loads with one query per element type instead of one per element, and group totals are calculated in the page query rather than a second one. Large relation sets are evaluated once per request.
 
 ## Requirements
 
